@@ -31,6 +31,8 @@ pub struct Sentence<'d, L: Language = English> {
     /// The linkages the last parse kept, best first, and empty before one
     /// succeeds.
     linkages: Vec<NonNull<sys::Linkage_s>>,
+    /// The most linkages a parse extracts.
+    linkage_limit: usize,
     /// The C sentence points into the dictionary.
     dictionary: PhantomData<&'d Dictionary<L>>,
 }
@@ -50,19 +52,28 @@ impl<'d, L: Language> Sentence<'d, L> {
         Ok(Self {
             raw,
             linkages: Vec::new(),
+            linkage_limit: DEFAULT_LINKAGE_LIMIT,
             dictionary: PhantomData,
         })
     }
 
-    /// Splits the sentence into words and finds its linkages with
-    /// link-grammar's default options, best first, so
-    /// [`linkage(0)`](Self::linkage) is the one link-parser shows first.
-    /// When no linkage connects every word, the linkages leave the fewest
-    /// words unlinked that they can. Returns how many linkages have no
-    /// post-processing violations.
+    /// Sets the most linkages later parses extract, which is 1000 until
+    /// set. When a sentence has more, link-grammar ranks only a sample of
+    /// this many, so a different limit can change which linkage comes
+    /// first. A higher limit costs more time and memory.
+    pub fn set_linkage_limit(&mut self, limit: usize) {
+        self.linkage_limit = limit;
+    }
+
+    /// Splits the sentence into words and finds its linkages, best first.
+    /// It uses link-grammar's default options, except for the
+    /// [linkage limit](Self::set_linkage_limit). When no linkage connects
+    /// every word, the linkages leave the fewest words unlinked that they
+    /// can. Returns how many linkages have no post-processing violations.
     pub fn parse(&mut self) -> Result<usize> {
         self.linkages.clear();
         let mut options = ParseOptions::new();
+        options.set_linkage_limit(self.linkage_limit);
         let mut valid = self.run_parse(&options)?;
         if valid == 0 {
             options.set_min_null_count(1);
@@ -163,3 +174,6 @@ impl<L: Language> Drop for Sentence<'_, L> {
         unsafe { sys::sentence_delete(self.raw.as_ptr()) };
     }
 }
+
+/// link-parser's linkage limit. link-grammar's own default is 100.
+const DEFAULT_LINKAGE_LIMIT: usize = 1000;
