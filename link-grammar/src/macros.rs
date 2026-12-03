@@ -33,6 +33,13 @@ macro_rules! link_relations {
                     .unwrap_or(Self::Idiom)
             }
 
+            fn from_code(code: &str) -> Option<Self> {
+                match code {
+                    $($code => Some(Self::$variant),)*
+                    _ => None,
+                }
+            }
+
             fn code(self) -> &'static str { Self::CODES[self as usize] }
         }
     };

@@ -19,6 +19,9 @@ pub trait Language: Copy + Default + Eq + Hash + Debug + 'static {
 pub trait LinkRelation: Copy + Eq + Hash + Debug + 'static {
     /// The variant for a link type number of the language's dictionary.
     fn from_number(number: u32) -> Self;
+    /// The relation whose link type is `code`. `_I` names none, as it
+    /// stands for every idiom.
+    fn from_code(code: &str) -> Option<Self>;
     /// The link type, such as `MV`, or `_I` for an idiom.
     fn code(self) -> &'static str;
 }
