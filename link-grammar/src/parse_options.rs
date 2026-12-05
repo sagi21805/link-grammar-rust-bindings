@@ -47,6 +47,23 @@ impl ParseOptions {
         };
     }
 
+    /// The highest cost a disjunct may have to take part in the parse.
+    pub(crate) fn set_disjunct_cost(&mut self, cost: f32) {
+        unsafe {
+            sys::parse_options_set_disjunct_cost(self.as_raw(), cost)
+        };
+    }
+
+    /// The longest link, in words, that the parse considers.
+    pub(crate) fn set_short_length(&mut self, length: usize) {
+        unsafe {
+            sys::parse_options_set_short_length(
+                self.as_raw(),
+                saturating_c_int(length),
+            )
+        };
+    }
+
     /// The fewest words a linkage may leave unlinked.
     pub(crate) fn set_min_null_count(&mut self, count: usize) {
         unsafe {
