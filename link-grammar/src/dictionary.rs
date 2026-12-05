@@ -14,8 +14,6 @@ use crate::{Error, Language, LinkRelation, Result};
 ///
 /// [`Sentence`](crate::Sentence)s borrow the dictionary they are parsed
 /// with, so it outlives all of them.
-// TODO: Upstream allows sharing one dictionary between threads. Add
-// `Send` and `Sync` once something needs it.
 pub struct Dictionary<L: Language = English> {
     raw: NonNull<sys::Dictionary_s>,
     language: PhantomData<L>,
@@ -77,6 +75,11 @@ impl<L: Language> Drop for Dictionary<L> {
         unsafe { sys::dictionary_delete(self.raw.as_ptr()) };
     }
 }
+
+// SAFETY: Upstream parses with one dictionary from many threads, as
+// parsing only reads it.
+unsafe impl<L: Language> Send for Dictionary<L> {}
+unsafe impl<L: Language> Sync for Dictionary<L> {}
 
 /// Makes later [`Dictionary::new`] calls look in `path` first. `path`
 /// holds one subdirectory per language.
