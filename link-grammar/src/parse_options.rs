@@ -36,7 +36,36 @@ impl ParseOptions {
         Self { raw }
     }
 
+    /// The most linkages a parse extracts. Past it, the parse extracts a
+    /// sample of this many.
+    pub(crate) fn set_linkage_limit(&mut self, limit: usize) {
+        unsafe {
+            sys::parse_options_set_linkage_limit(
+                self.as_raw(),
+                saturating_c_int(limit),
+            )
+        };
+    }
+
+    /// The highest cost a disjunct may have to take part in the parse.
+    pub(crate) fn set_disjunct_cost(&mut self, cost: f32) {
+        unsafe {
+            sys::parse_options_set_disjunct_cost(self.as_raw(), cost)
+        };
+    }
+
+    /// The longest link, in words, that the parse considers.
+    pub(crate) fn set_short_length(&mut self, length: usize) {
+        unsafe {
+            sys::parse_options_set_short_length(
+                self.as_raw(),
+                saturating_c_int(length),
+            )
+        };
+    }
+
     /// The fewest words a linkage may leave unlinked.
+    #[allow(dead_code)]
     pub(crate) fn set_min_null_count(&mut self, count: usize) {
         unsafe {
             sys::parse_options_set_min_null_count(
