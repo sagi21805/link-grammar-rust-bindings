@@ -186,6 +186,7 @@ impl<'d, L: Language> Sentence<'d, L> {
     }
 
     /// How many words link-grammar split the sentence into.
+    #[allow(dead_code)]
     fn length(&self) -> usize { self.count(sys::sentence_length) }
 
     /// How many linkages the last parse kept.

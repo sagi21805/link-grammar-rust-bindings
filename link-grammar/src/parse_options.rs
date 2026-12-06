@@ -65,6 +65,7 @@ impl ParseOptions {
     }
 
     /// The fewest words a linkage may leave unlinked.
+    #[allow(dead_code)]
     pub(crate) fn set_min_null_count(&mut self, count: usize) {
         unsafe {
             sys::parse_options_set_min_null_count(
