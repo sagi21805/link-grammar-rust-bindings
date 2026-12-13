@@ -69,18 +69,20 @@ impl<'d, L: Language> Sentence<'d, L> {
         })
     }
 
-    /// Sets the most linkages later parses extract, which is 1000 until
-    /// set. When a sentence has more, link-grammar ranks only a sample of
-    /// this many, so a different limit can change which linkage comes
-    /// first. A higher limit costs more time and memory.
+    /// Sets the most linkages later parses extract, which is 100 until
+    /// set. When a sentence has more, the parse keeps this many of the
+    /// cheapest linkages that pass post-processing, so the first linkage
+    /// is the best one whatever the limit. A higher limit costs more time
+    /// and memory.
     pub fn set_linkage_limit(&mut self, limit: usize) {
         self.linkage_limit = limit;
     }
 
     /// Sets the highest cost a disjunct may have in later parses. Lower
     /// values prune more of the search, but rarer constructions can fail
-    /// to link and the best linkage can change. Until set, link-grammar's
-    /// default applies (2.7 for English).
+    /// to link and the best linkage can change. Until set, the
+    /// dictionary's `max-disjunct-cost` applies, which is 10 for English,
+    /// higher than any English disjunct costs.
     pub fn set_disjunct_cost(&mut self, cost: f32) {
         self.disjunct_cost = Some(cost);
     }
@@ -105,7 +107,8 @@ impl<'d, L: Language> Sentence<'d, L> {
     /// [short length](Self::set_short_length) and
     /// [null count](Self::set_max_null_count). Every word of a linkage
     /// is connected, so a sentence that no linkage can connect completely
-    /// keeps none. Returns how many linkages have no post-processing
+    /// keeps none. Above the linkage limit, every linkage kept passes
+    /// post-processing. Returns how many linkages have no post-processing
     /// violations.
     pub fn parse(&mut self) -> Result<usize> {
         self.linkages.clear();
