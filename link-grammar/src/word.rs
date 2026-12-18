@@ -1,7 +1,8 @@
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::ops::Range;
 
-use link_grammar_sys::internals;
+use link_grammar_sys::{self as sys, internals};
 
 use crate::english::English;
 use crate::internals_ext::{DisjunctInternals, LinkageInternals};
@@ -47,6 +48,17 @@ impl<'l, L: Language> Word<'l, L> {
                 .map_or(entry, |(text, _)| text),
             None => self.unlinked_inner().unwrap_or(self.as_str()),
         }
+    }
+
+    /// The bytes of the parsed sentence that the word came from.
+    pub fn bytes(self) -> Range<usize> {
+        let raw = self.linkage.as_raw();
+        // SAFETY: `index` is below the linkage's word count.
+        let start =
+            unsafe { sys::linkage_get_word_byte_start(raw, self.index) };
+        let end =
+            unsafe { sys::linkage_get_word_byte_end(raw, self.index) };
+        start..end
     }
 
     /// The dictionary entry the word used, such as `dog\x03n`, or `None`
