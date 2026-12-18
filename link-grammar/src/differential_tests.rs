@@ -37,7 +37,7 @@ pub(crate) fn check_corpus<L: Language>() {
 fn assert_links_agree<L: Language>(text: &str, linkage: &Linkage<'_, L>) {
     for (index, link) in linkage.links().enumerate() {
         let printed = c_label(linkage, index);
-        let label = link.label();
+        let label = link.label;
         match label.relation.code() {
             "_I" => {
                 assert!(printed.starts_with("_I"), "{link:?} in {text:?}")

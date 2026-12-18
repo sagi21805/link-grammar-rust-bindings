@@ -32,7 +32,7 @@ impl<'l, L: Language> Word<'l, L> {
     }
 
     /// The links with an end at the word, in the linkage's order.
-    pub fn links(self) -> impl Iterator<Item = Link<'l, L>> {
+    pub fn links(self) -> impl Iterator<Item = Link<L::Relation>> {
         self.linkage.links().filter(move |link| {
             link.left == self.index || link.right == self.index
         })

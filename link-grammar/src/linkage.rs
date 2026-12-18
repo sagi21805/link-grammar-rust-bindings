@@ -1,11 +1,10 @@
-use std::fmt;
 use std::marker::PhantomData;
 use std::ptr::NonNull;
 
 use link_grammar_sys as sys;
 
 use crate::c_str_ext::CStrPtr;
-use crate::english::English;
+use crate::english::{self, English};
 use crate::internals_ext::{LinkInternals, LinkageInternals};
 use crate::{Language, LinkLabel, LinkRelation, Sentence, Word};
 
@@ -20,50 +19,33 @@ pub struct Linkage<'s, L: Language = English> {
 
 /// A labelled link between two words of a [`Linkage`]. `left` and
 /// `right` index [`Linkage::words`].
-#[derive(Clone, Copy)]
-pub struct Link<'l, L: Language = English> {
+#[derive(Debug, Clone, Copy)]
+pub struct Link<R: LinkRelation = english::Relation> {
+    /// The position of the word at the link's left end.
     pub left: usize,
+    /// The position of the word at the link's right end.
     pub right: usize,
-    /// The link's position in the linkage, as the C API numbers links.
-    index: usize,
-    linkage: &'l Linkage<'l, L>,
+    /// The link's label, such as `MVp`.
+    pub label: LinkLabel<R>,
 }
 
-impl<'l, L: Language> Link<'l, L> {
-    /// The word at the link's left end.
-    pub fn left_word(&self) -> Word<'l, L> { self.linkage.word(self.left) }
-
-    /// The word at the link's right end.
-    pub fn right_word(&self) -> Word<'l, L> {
-        self.linkage.word(self.right)
-    }
-
-    /// The link's label, such as `MVp`.
-    pub fn label(&self) -> LinkLabel<L::Relation> {
-        let raw = self.raw();
-        LinkLabel {
-            relation: L::Relation::from_number(raw.link_type()),
-            subscript: raw.subscript(),
+impl<R: LinkRelation> Link<R> {
+    /// The position of the word at the link's `side` end.
+    pub fn word(&self, side: LinkSide) -> usize {
+        match side {
+            LinkSide::Left => self.left,
+            LinkSide::Right => self.right,
         }
     }
-
-    /// The link's private fields.
-    fn raw(&self) -> &'l link_grammar_sys::internals::Link_s {
-        &self.linkage.internals().links()[self.index]
-    }
 }
 
-/// The indices and label, followed by the words at the indices.
-impl<L: Language> fmt::Debug for Link<'_, L> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Link")
-            .field("left", &self.left)
-            .field("right", &self.right)
-            .field("label", &self.label())
-            .field("left_word", &self.left_word())
-            .field("right_word", &self.right_word())
-            .finish()
-    }
+/// An end of a [`Link`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkSide {
+    /// The end at the left word.
+    Left,
+    /// The end at the right word.
+    Right,
 }
 
 impl<'s, L: Language> Linkage<'s, L> {
@@ -85,22 +67,21 @@ impl<'s, L: Language> Linkage<'s, L> {
 
     /// The words of the linkage, left wall first.
     pub fn words(&self) -> impl ExactSizeIterator<Item = Word<'_, L>> {
-        let count = unsafe { sys::linkage_get_num_words(self.as_raw()) };
-        (0..count).map(|index| self.word(index))
+        (0..self.word_count()).map(|index| Word::new(index, self))
     }
 
     /// The links of the linkage.
-    pub fn links(&self) -> impl ExactSizeIterator<Item = Link<'_, L>> {
-        self.internals()
-            .links()
-            .iter()
-            .enumerate()
-            .map(|(index, raw)| Link {
-                left: raw.lw.into(),
-                right: raw.rw.into(),
-                index,
-                linkage: self,
-            })
+    pub fn links(
+        &self,
+    ) -> impl ExactSizeIterator<Item = Link<L::Relation>> {
+        self.internals().links().iter().map(|raw| Link {
+            left: raw.lw.into(),
+            right: raw.rw.into(),
+            label: LinkLabel {
+                relation: L::Relation::from_number(raw.link_type()),
+                subscript: raw.subscript(),
+            },
+        })
     }
 
     /// The ASCII diagram link-parser prints, wrapped to `width` columns.
@@ -115,8 +96,18 @@ impl<'s, L: Language> Linkage<'s, L> {
         diagram
     }
 
-    /// The word at `index`, which is below the word count.
-    fn word(&self, index: usize) -> Word<'_, L> { Word::new(index, self) }
+    /// The word at `index`, such as a link's `left`.
+    ///
+    /// # Panics
+    ///
+    /// If `index` isn't below the word count.
+    pub fn word(&self, index: usize) -> Word<'_, L> {
+        assert!(
+            index < self.word_count(),
+            "word {index} is past the linkage's last word",
+        );
+        Word::new(index, self)
+    }
 
     /// The printed form of the word at `index`, which is below the word
     /// count.
@@ -124,6 +115,11 @@ impl<'s, L: Language> Linkage<'s, L> {
         // SAFETY: `index` is below the word count, and the word lives as
         // long as the linkage.
         unsafe { sys::linkage_get_word(self.as_raw(), index).as_utf8() }
+    }
+
+    /// How many words the linkage has, walls included.
+    fn word_count(&self) -> usize {
+        unsafe { sys::linkage_get_num_words(self.as_raw()) }
     }
 
     /// The handle the C API takes.

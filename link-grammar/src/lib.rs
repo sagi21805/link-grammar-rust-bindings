@@ -35,7 +35,7 @@ pub use dictionary::{Dictionary, set_data_dir};
 pub use error::{Error, Result};
 pub use language::{Language, LinkRelation};
 pub use link_label::LinkLabel;
-pub use linkage::{Link, Linkage};
+pub use linkage::{Link, LinkSide, Linkage};
 pub use sentence::Sentence;
 pub use subscript::Subscript;
 pub use verbosity::{Verbosity, set_verbosity};

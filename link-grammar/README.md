@@ -14,8 +14,8 @@ fn main() -> link_grammar::Result<()> {
     sentence.parse()?;
     let linkage = sentence.linkage(0).expect("a parse");
     for link in linkage.links() {
-        if link.label().relation == Relation::S {
-            println!("{} is the subject", link.left_word().text());
+        if link.label.relation == Relation::S {
+            println!("{} is the subject", linkage.word(link.left).text());
         }
     }
     Ok(())
