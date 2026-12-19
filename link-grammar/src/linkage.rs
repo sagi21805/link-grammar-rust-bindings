@@ -99,19 +99,23 @@ impl<'s, L: Language> Linkage<'s, L> {
     /// The linkage's phrase structure as a one-line Penn tree, such as
     /// `(S (NP the dog.n) (VP ran.v-d) .)`. Its leaves are the words
     /// between the walls, in order, as link-grammar prints them, with
-    /// `[` and `]` printed as `{` and `}`.
-    pub fn constituent_tree(&self) -> String {
+    /// `[` and `]` printed as `{` and `}`, or `None` when the dictionary
+    /// has no constituent knowledge.
+    pub fn constituent_tree(&self) -> Option<String> {
         let raw = unsafe {
             sys::linkage_print_constituent_tree(
                 self.as_raw(),
                 sys::ConstituentDisplayStyle_SINGLE_LINE,
             )
         };
-        // SAFETY: `linkage_print_constituent_tree` returns a
-        // NUL-terminated string, which is freed once, after the copy.
+        if raw.is_null() {
+            return None;
+        }
+        // SAFETY: `raw` is a non-null NUL-terminated string, which is
+        // freed once, after the copy.
         let tree = unsafe { raw.cast_const().as_utf8() }.to_owned();
         unsafe { sys::linkage_free_constituent_tree_str(raw) };
-        tree
+        Some(tree)
     }
 
     /// The word at `index`, such as a link's `left`.
