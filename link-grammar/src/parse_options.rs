@@ -6,18 +6,27 @@ use link_grammar_sys as sys;
 
 use crate::verbosity::{self, Verbosity};
 
-/// link-grammar's options for one parse, at the level
-/// [`set_verbosity`](crate::set_verbosity) chose.
-pub(crate) struct ParseOptions {
+/// link-grammar's options for parsing a [`Sentence`](crate::Sentence).
+/// Start from [`default`](Self::default), link-grammar's own defaults, and
+/// change options with the builder methods, as in
+/// `ParseOptions::default().linkage_limit(10)`.
+///
+/// One value can parse many sentences. A parse writes the dictionary's
+/// `max-disjunct-cost` into options that don't set a
+/// [disjunct cost](Self::disjunct_cost), so use one value per dictionary.
+pub struct ParseOptions {
+    /// A parse writes into the options it reads, so the pointer keeps the
+    /// type from being shared or sent between threads.
     raw: NonNull<sys::Parse_Options_s>,
 }
 
-impl ParseOptions {
-    /// link-grammar's default options.
-    pub(crate) fn new() -> Self {
-        Self::with_verbosity(&verbosity::current())
-    }
+impl Default for ParseOptions {
+    /// link-grammar's defaults, which are a linkage limit of 100, the
+    /// dictionary's `max-disjunct-cost`, and no unlinked words.
+    fn default() -> Self { Self::with_verbosity(&verbosity::current()) }
+}
 
+impl ParseOptions {
     /// Default options at `verbosity`, which also becomes link-grammar's
     /// global level.
     pub(crate) fn with_verbosity(
@@ -25,68 +34,97 @@ impl ParseOptions {
     ) -> Self {
         // SAFETY: `parse_options_create` takes no arguments.
         let raw = unsafe { sys::parse_options_create() };
-        let raw = NonNull::new(raw)
-            .expect("parse_options_create only fails when malloc does");
-        unsafe {
-            sys::parse_options_set_verbosity(
-                raw.as_ptr(),
-                **verbosity as c_int,
-            )
+        let options = Self {
+            raw: NonNull::new(raw).expect(
+                "parse_options_create only fails when malloc does",
+            ),
         };
-        Self { raw }
+        options.apply_verbosity(verbosity);
+        options
     }
 
-    /// The most linkages a parse extracts. Past it, the parse extracts a
-    /// sample of this many.
-    pub(crate) fn set_linkage_limit(&mut self, limit: usize) {
+    /// The handle the C API takes.
+    pub(crate) fn as_raw(&self) -> sys::Parse_Options { self.raw.as_ptr() }
+
+    /// Sets the most linkages a parse extracts, which is 100 by default.
+    /// When a sentence has more, the parse keeps this many of the cheapest
+    /// linkages that pass post-processing, so the first linkage is the
+    /// best one whatever the limit. A higher limit costs more time and
+    /// memory.
+    pub fn linkage_limit(self, limit: usize) -> Self {
         unsafe {
             sys::parse_options_set_linkage_limit(
                 self.as_raw(),
                 saturating_c_int(limit),
             )
         };
+        self
     }
 
-    /// The highest cost a disjunct may have to take part in the parse.
-    pub(crate) fn set_disjunct_cost(&mut self, cost: f32) {
+    /// Sets the highest cost a disjunct may have. Lower values prune more
+    /// of the search, but rarer constructions can fail to link and the
+    /// best linkage can change. By default, the dictionary's
+    /// `max-disjunct-cost` applies, which is 10 for English, higher than
+    /// any English disjunct costs.
+    pub fn disjunct_cost(self, cost: f32) -> Self {
         unsafe {
             sys::parse_options_set_disjunct_cost(self.as_raw(), cost)
         };
+        self
     }
 
-    /// The longest link, in words, that the parse considers.
-    pub(crate) fn set_short_length(&mut self, length: usize) {
+    /// Sets the longest link, in words, that a parse considers.
+    pub fn short_length(self, length: usize) -> Self {
         unsafe {
             sys::parse_options_set_short_length(
                 self.as_raw(),
                 saturating_c_int(length),
             )
         };
+        self
     }
 
-    /// The fewest words a linkage may leave unlinked.
-    #[allow(dead_code)]
-    pub(crate) fn set_min_null_count(&mut self, count: usize) {
+    /// Sets the fewest words a linkage may leave unlinked, which is zero
+    /// by default.
+    pub fn min_null_count(self, count: usize) -> Self {
         unsafe {
             sys::parse_options_set_min_null_count(
                 self.as_raw(),
                 saturating_c_int(count),
             )
         };
+        self
     }
 
-    /// The most words a linkage may leave unlinked.
-    pub(crate) fn set_max_null_count(&mut self, count: usize) {
+    /// Sets the most words a linkage may leave unlinked, which is zero by
+    /// default. Above zero, a sentence that cannot be fully linked still
+    /// gets linkages, at the cost of a slower parse.
+    pub fn max_null_count(self, count: usize) -> Self {
         unsafe {
             sys::parse_options_set_max_null_count(
                 self.as_raw(),
                 saturating_c_int(count),
             )
         };
+        self
     }
 
-    /// The handle the C API takes.
-    pub(crate) fn as_raw(&self) -> sys::Parse_Options { self.raw.as_ptr() }
+    /// Writes `verbosity` into the options and into link-grammar's global
+    /// level. A parse reapplies the level [`set_verbosity`] chose, as the
+    /// options may be older than that call.
+    ///
+    /// [`set_verbosity`]: crate::set_verbosity
+    pub(crate) fn apply_verbosity(
+        &self,
+        verbosity: &MutexGuard<'_, Verbosity>,
+    ) {
+        unsafe {
+            sys::parse_options_set_verbosity(
+                self.as_raw(),
+                **verbosity as c_int,
+            )
+        };
+    }
 }
 
 impl Drop for ParseOptions {

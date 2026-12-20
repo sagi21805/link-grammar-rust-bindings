@@ -9,7 +9,8 @@ use link_grammar_sys as sys;
 
 use crate::c_str_ext::CStrPtr;
 use crate::{
-    Dictionary, Language, LinkRelation, Linkage, Sentence, Verbosity,
+    Dictionary, Language, LinkRelation, Linkage, ParseOptions, Sentence,
+    Verbosity,
 };
 
 /// Every linkage of every sentence of `L`'s `corpus-basic.batch`, read
@@ -18,10 +19,11 @@ pub(crate) fn check_corpus<L: Language>() {
     crate::set_verbosity(Verbosity::Silent);
     let dictionary = Dictionary::new(L::default())
         .expect("the language's dictionary is bundled");
+    let options = ParseOptions::default();
     for text in corpus(L::CODE) {
         let mut sentence = Sentence::new(&dictionary, &text)
             .expect("corpus text has no NUL");
-        if sentence.parse().is_err() {
+        if sentence.parse(&options).is_err() {
             continue;
         }
         for linkage in sentence.linkages() {

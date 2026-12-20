@@ -6,12 +6,12 @@ grammatical relations.
 
 ```rust
 use link_grammar::english::{English, Relation};
-use link_grammar::{Dictionary, Sentence};
+use link_grammar::{Dictionary, ParseOptions, Sentence};
 
 fn main() -> link_grammar::Result<()> {
     let dictionary = Dictionary::new(English)?;
     let mut sentence = Sentence::new(&dictionary, "The lander landed.")?;
-    sentence.parse()?;
+    sentence.parse(&ParseOptions::default())?;
     let linkage = sentence.linkage(0).expect("a parse");
     for link in linkage.links() {
         if link.label.relation == Relation::S {

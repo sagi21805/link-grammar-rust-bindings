@@ -5,8 +5,8 @@ use std::ptr::NonNull;
 use link_grammar_sys as sys;
 
 use crate::english::English;
-use crate::parse_options::ParseOptions;
-use crate::{Dictionary, Error, Language, Linkage, Result};
+use crate::verbosity;
+use crate::{Dictionary, Error, Language, Linkage, ParseOptions, Result};
 
 /// A sentence to parse with a [`Dictionary`].
 ///
@@ -16,13 +16,14 @@ use crate::{Dictionary, Error, Language, Linkage, Result};
 ///
 /// ```compile_fail,E0502
 /// # use link_grammar::english::English;
-/// # use link_grammar::{Dictionary, Sentence};
+/// # use link_grammar::{Dictionary, ParseOptions, Sentence};
 /// # let dictionary = Dictionary::new(English)?;
+/// let options = ParseOptions::default();
 /// let mut sentence = Sentence::new(&dictionary, "Mars is red.")?;
-/// sentence.parse()?;
+/// sentence.parse(&options)?;
 /// let first = sentence.linkage(0);
 /// // Doesn't compile, because the second parse frees `first`.
-/// sentence.parse()?;
+/// sentence.parse(&options)?;
 /// drop(first);
 /// # Ok::<(), link_grammar::Error>(())
 /// ```
@@ -31,17 +32,6 @@ pub struct Sentence<'d, L: Language = English> {
     /// The linkages the last parse kept, best first, and empty before one
     /// succeeds.
     linkages: Vec<NonNull<sys::Linkage_s>>,
-    /// The most linkages a parse extracts.
-    linkage_limit: usize,
-    /// The highest disjunct cost later parses allow, or link-grammar's
-    /// default when `None`.
-    disjunct_cost: Option<f32>,
-    /// The longest link later parses consider, or link-grammar's default
-    /// when `None`.
-    short_length: Option<usize>,
-    /// The most unlinked words later parses allow, or link-grammar's
-    /// default when `None`.
-    max_null_count: Option<usize>,
     /// The C sentence points into the dictionary.
     dictionary: PhantomData<&'d Dictionary<L>>,
 }
@@ -61,73 +51,26 @@ impl<'d, L: Language> Sentence<'d, L> {
         Ok(Self {
             raw,
             linkages: Vec::new(),
-            linkage_limit: DEFAULT_LINKAGE_LIMIT,
-            disjunct_cost: None,
-            short_length: None,
-            max_null_count: None,
             dictionary: PhantomData,
         })
     }
 
-    /// Sets the most linkages later parses extract, which is 100 until
-    /// set. When a sentence has more, the parse keeps this many of the
-    /// cheapest linkages that pass post-processing, so the first linkage
-    /// is the best one whatever the limit. A higher limit costs more time
-    /// and memory.
-    pub fn set_linkage_limit(&mut self, limit: usize) {
-        self.linkage_limit = limit;
-    }
-
-    /// Sets the highest cost a disjunct may have in later parses. Lower
-    /// values prune more of the search, but rarer constructions can fail
-    /// to link and the best linkage can change. Until set, the
-    /// dictionary's `max-disjunct-cost` applies, which is 10 for English,
-    /// higher than any English disjunct costs.
-    pub fn set_disjunct_cost(&mut self, cost: f32) {
-        self.disjunct_cost = Some(cost);
-    }
-
-    /// Sets the longest link, in words, that later parses consider.
-    pub fn set_short_length(&mut self, length: usize) {
-        self.short_length = Some(length);
-    }
-
-    /// Sets the most words a linkage may leave unlinked in later parses.
-    /// Above zero, a sentence that cannot be fully linked still gets
-    /// linkages, at the cost of a slower parse. Until set, link-grammar's
-    /// default applies, which is zero.
-    pub fn set_max_null_count(&mut self, count: usize) {
-        self.max_null_count = Some(count);
-    }
-
-    /// Splits the sentence into words and finds its linkages, best first.
-    /// It uses link-grammar's default options, except for the
-    /// [linkage limit](Self::set_linkage_limit),
-    /// [disjunct cost](Self::set_disjunct_cost),
-    /// [short length](Self::set_short_length) and
-    /// [null count](Self::set_max_null_count). Every word of a linkage
-    /// is connected, so a sentence that no linkage can connect completely
-    /// keeps none. Above the linkage limit, every linkage kept passes
-    /// post-processing. Returns how many linkages have no post-processing
-    /// violations.
-    pub fn parse(&mut self) -> Result<usize> {
+    /// Splits the sentence into words and finds its linkages with
+    /// `options`, best first. Unless the options allow
+    /// [unlinked words](ParseOptions::max_null_count), every word of a
+    /// linkage is connected, so a sentence that no linkage can connect
+    /// completely keeps none. Above the
+    /// [linkage limit](ParseOptions::linkage_limit), every linkage kept
+    /// passes post-processing. Returns how many linkages have no
+    /// post-processing violations.
+    pub fn parse(&mut self, options: &ParseOptions) -> Result<usize> {
         self.linkages.clear();
-        let mut options = ParseOptions::new();
-        options.set_linkage_limit(self.linkage_limit);
-        if let Some(cost) = self.disjunct_cost {
-            options.set_disjunct_cost(cost);
-        }
-        if let Some(length) = self.short_length {
-            options.set_short_length(length);
-        }
-        if let Some(count) = self.max_null_count {
-            options.set_max_null_count(count);
-        }
-        let valid = self.run_parse(&options)?;
+        options.apply_verbosity(&verbosity::current());
+        let valid = self.run_parse(options)?;
         // `linkage_create` rewrites a linkage's words and links in place,
         // so each linkage is created once, here.
         self.linkages = (0..self.kept())
-            .map(|index| self.create_linkage(index, &options))
+            .map(|index| self.create_linkage(index, options))
             .collect();
         Ok(valid)
     }
@@ -219,6 +162,3 @@ impl<L: Language> Drop for Sentence<'_, L> {
         unsafe { sys::sentence_delete(self.raw.as_ptr()) };
     }
 }
-
-/// link-parser's linkage limit. link-grammar's own default is 100.
-const DEFAULT_LINKAGE_LIMIT: usize = 100;
