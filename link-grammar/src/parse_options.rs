@@ -48,9 +48,12 @@ impl ParseOptions {
 
     /// Sets the most linkages a parse extracts, which is 100 by default.
     /// When a sentence has more, the parse keeps this many of the cheapest
-    /// linkages that pass post-processing, so the first linkage is the
-    /// best one whatever the limit. A higher limit costs more time and
-    /// memory.
+    /// linkages that pass post-processing. It tries up to 150 linkages per
+    /// linkage of the limit, cheapest first. If too few of them pass, it
+    /// fills the rest from 20 random picks per linkage of the limit, which
+    /// are the same on every run. The first linkage is then the best one
+    /// kept, but a cheaper one may exist. The time and memory of the
+    /// slowest parses grow with the limit.
     pub fn linkage_limit(self, limit: usize) -> Self {
         unsafe {
             sys::parse_options_set_linkage_limit(

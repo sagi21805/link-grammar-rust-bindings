@@ -11,7 +11,8 @@ The build compiles link-grammar 5.13.2 from the sources this crate ships
 and links it statically. The sources carry one change to upstream's.
 When a sentence has more linkages than the limit, the parser keeps the
 cheapest ones that pass post-processing, where upstream keeps a random
-sample. The English dictionary ships too, and the library
+sample. It picks at random only when the cheapest linkages it tries don't
+fill the limit. The English dictionary ships too, and the library
 finds it with no setup. You need only a C compiler, because the bindings
 and the post-processing lexer come pre-generated. The build supports Linux
 with glibc and macOS for now.

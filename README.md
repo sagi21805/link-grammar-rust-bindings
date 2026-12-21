@@ -23,7 +23,9 @@ pinned to the `cost-ordered-extraction` branch of the
 [sagi21805/link-grammar](https://github.com/sagi21805/link-grammar) fork.
 The branch is upstream's `link-grammar-5.13.2` tag plus one change. When a
 sentence has more linkages than the limit, the parser keeps the cheapest
-ones that pass post-processing, where upstream keeps a random sample.
+ones that pass post-processing, where upstream keeps a random sample. It
+picks at random only when the cheapest linkages it tries don't fill the
+limit.
 Fetch it after cloning:
 
 ```sh
