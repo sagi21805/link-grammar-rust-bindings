@@ -18,9 +18,13 @@ the dictionaries.
 
 ## Contributing
 
-The upstream sources are a git submodule in
-`link-grammar-sys/link-grammar`, pinned to the
-`link-grammar-5.13.2` tag. Fetch it after cloning:
+The C sources are a git submodule in `link-grammar-sys/link-grammar`,
+pinned to the `cost-ordered-extraction` branch of the
+[sagi21805/link-grammar](https://github.com/sagi21805/link-grammar) fork.
+The branch is upstream's `link-grammar-5.13.2` tag plus one change. When a
+sentence has more linkages than the limit, the parser keeps the cheapest
+ones that pass post-processing, where upstream keeps a random sample.
+Fetch it after cloning:
 
 ```sh
 git submodule update --init
